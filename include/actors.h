@@ -72,6 +72,25 @@ struct fireball_t {
 };
 
 /**
+ * Smooth-render fireball x target: extrapolate from the sim's own velocity,
+ * but ONLY while the snapshots prove the sim still applies it
+ * ((curr_x - prev_x) == vel). Ticks that skip ActorSystem::update (the
+ * player death sequence and the door-animation branches of the game tick)
+ * leave live fireballs frozen; extrapolating their stale vel made them jump
+ * back and forth inside a vel-wide band around the frozen position. A
+ * missing snapshot (prev_x < 0: freshly spawned slot, or the stage-load /
+ * respawn render snap) still extrapolates from vel, so a new fireball
+ * animates from its very first flight tick instead of freezing in place for
+ * one. With smooth rendering disabled, alpha is 0 and this returns the exact
+ * integer position.
+ */
+inline float smooth_fireball_render_x(int curr_x, int prev_x, int vel, float smooth_alpha) {
+    const bool sim_applies_vel = (prev_x < 0) || (curr_x - prev_x == vel);
+    return static_cast<float>(curr_x) +
+           (sim_applies_vel ? static_cast<float>(vel) * smooth_alpha : 0.0f);
+}
+
+/**
  * enemy_t - Enemy state
  *
  * Tracks position, velocity, animation, and behavior state of a single enemy.

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "test_cases.h"
@@ -442,6 +443,39 @@ REGISTER_TEST(test_fireball_corkscrew_motion) {
     actor_system.update(comic_x, comic_y, comic_facing, tiles.data(), camera_x, 0);
     check(fireballs[0].y == 5 && fireballs[0].corkscrew_phase == 2,
           "fireball_corkscrew: should move up and flip to phase 2");
+}
+
+REGISTER_TEST(test_fireball_smooth_render_x_gating) {
+    // In flight: (curr - prev) == vel proves the sim applied the velocity on
+    // the latest tick, so the smooth renderer extrapolates from it.
+    check(std::fabs(smooth_fireball_render_x(50, 48, FIREBALL_VELOCITY, 0.0f) - 50.0f) < 0.001f,
+          "fireball_smooth_x: alpha 0 renders the exact tick position");
+    check(std::fabs(smooth_fireball_render_x(50, 48, FIREBALL_VELOCITY, 0.5f) - 51.0f) < 0.001f,
+          "fireball_smooth_x: mid-tick extrapolates half a velocity step");
+    check(std::fabs(smooth_fireball_render_x(50, 48, FIREBALL_VELOCITY, 1.0f) - 52.0f) < 0.001f,
+          "fireball_smooth_x: tick boundary extrapolates a full velocity step");
+    check(std::fabs(smooth_fireball_render_x(50, 52, -FIREBALL_VELOCITY, 0.5f) - 49.0f) < 0.001f,
+          "fireball_smooth_x: leftward fireball extrapolates along -vel");
+
+    // Frozen but alive: the player death sequence (and door-animation ticks)
+    // skip ActorSystem::update, so handle_fireballs never runs and the
+    // snapshot delta is 0. The stale velocity must NOT be extrapolated at any
+    // alpha - doing so made on-screen fireballs jump back and forth around
+    // their frozen position for the whole death sequence.
+    check(std::fabs(smooth_fireball_render_x(50, 50, FIREBALL_VELOCITY, 0.5f) - 50.0f) < 0.001f,
+          "fireball_smooth_x: frozen fireball renders exact at mid-tick");
+    check(std::fabs(smooth_fireball_render_x(50, 50, FIREBALL_VELOCITY, 1.0f) - 50.0f) < 0.001f,
+          "fireball_smooth_x: frozen fireball renders exact at tick boundary");
+    check(std::fabs(smooth_fireball_render_x(50, 50, -FIREBALL_VELOCITY, 0.9f) - 50.0f) < 0.001f,
+          "fireball_smooth_x: frozen leftward fireball renders exact");
+
+    // Spawn tick / stage-load snap: no snapshot (prev < 0) keeps the velocity
+    // extrapolation so a freshly fired fireball animates immediately instead
+    // of freezing in place for its first flight tick.
+    check(std::fabs(smooth_fireball_render_x(50, -1, FIREBALL_VELOCITY, 0.5f) - 51.0f) < 0.001f,
+          "fireball_smooth_x: missing snapshot extrapolates from the velocity");
+    check(std::fabs(smooth_fireball_render_x(50, -1, -FIREBALL_VELOCITY, 0.5f) - 49.0f) < 0.001f,
+          "fireball_smooth_x: missing snapshot extrapolates a leftward fireball");
 }
 
 REGISTER_TEST(test_item_collection_tracking) {

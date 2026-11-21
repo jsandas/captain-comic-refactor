@@ -1655,17 +1655,23 @@ void ActorSystem::render_fireballs(GraphicsSystem* graphics_system, float cam_x,
             continue;
         }
 
-        // The fireball's horizontal velocity is CONSTANT every tick it is
-        // alive (handle_fireballs applies fb.vel unconditionally), so x
-        // extrapolates from the sim's own velocity from the very first flight
-        // tick - no two-tick "steady" warm-up, which rendered exact (unfilled)
-        // positions and read as the fireball freezing in place after spawn.
-        // Corkscrew y alternates ±1 per tick, which is never steady, so y
-        // renders the exact stepping position like the original.
+        // Fireball x extrapolates from the sim's own velocity, but only
+        // while the snapshot delta proves the sim still applies that
+        // velocity (curr - prev == vel); see smooth_fireball_render_x. This
+        // keeps the first-flight-tick extrapolation (no two-tick "steady"
+        // warm-up, which rendered exact (unfilled) positions and read as
+        // the fireball freezing in place after spawn) while a frozen-but-
+        // alive fireball - the player death sequence and door-animation
+        // ticks skip ActorSystem::update, so handle_fireballs never runs -
+        // renders its exact position instead of jumping back and forth
+        // around it on the stale velocity. Corkscrew y alternates ±1 per
+        // tick, which is never steady, so y renders the exact stepping
+        // position like the original.
+        const int prev_x = (fb_index < fireball_prev_x.size()) ? fireball_prev_x[fb_index] : -1;
         const int prev_y = (fb_index < fireball_prev_y.size()) ? fireball_prev_y[fb_index] : -1;
         const int last_dy = (fb_index < fireball_last_dy.size()) ? fireball_last_dy[fb_index] : 0;
         const float fb_target_x =
-            static_cast<float>(fb.x) + static_cast<float>(fb.vel) * smooth_alpha;
+            smooth_fireball_render_x(static_cast<int>(fb.x), prev_x, fb.vel, smooth_alpha);
         const float fb_smooth_x =
             smooth_follow_render_pos(fireball_render_x[fb_index], fb_target_x, false, 3.0f);
         const float fb_smooth_y = render_actor_pos(static_cast<int>(fb.y), prev_y, last_dy,
