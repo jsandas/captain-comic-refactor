@@ -31,7 +31,7 @@ jobs:
 
       - name: Setup Sound Linux
         if: runner.os == 'Linux'
-        uses: LABSN/sound-ci-helpers@d08c889a7bba7d9b1b059f8f76dac4672ea3a9cf # v1.0.4
+        uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925 # v1.0.6
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
